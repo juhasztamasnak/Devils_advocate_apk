@@ -1,7 +1,7 @@
 param(
     [string]$Sdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }),
     [string]$Java = $(if ($env:JAVA_HOME) { $env:JAVA_HOME } else { 'C:\Program Files\Android\Android Studio\jbr' }),
-    [string]$Output = (Join-Path $PSScriptRoot 'dist\Ordog-Ugyvedje-Sprint-1.2.apk'),
+    [string]$Output = (Join-Path $PSScriptRoot 'dist\Ordog-Ugyvedje-Sprint-2.apk'),
     [string]$KeyStore = (Join-Path $PSScriptRoot '.debug-signing.p12')
 )
 

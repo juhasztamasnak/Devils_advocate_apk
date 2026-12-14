@@ -39,6 +39,9 @@ public final class MainActivity extends Activity {
     private static final int MUTED = Color.rgb(223, 202, 221);
     private static final int ACCENT = Color.rgb(244, 182, 144);
     private static final long TURN_MS = 30_000;
+    private static final int NO_WINNER = -1;
+    private static final int PRO = 0;
+    private static final int CONTRA = 1;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
@@ -48,6 +51,7 @@ public final class MainActivity extends Activity {
     private LinearLayout page;
     private EditText firstInput;
     private EditText secondInput;
+    private EditText judgesInput;
     private TextView topTimer;
     private TextView bottomTimer;
     private Button topAction;
@@ -63,6 +67,12 @@ public final class MainActivity extends Activity {
     private int turn;
     private long deadline;
     private boolean turnFinished;
+    private String judges = "1";
+    private int judgeCount = 1;
+    private int proVotes;
+    private int contraVotes;
+    private boolean ballotOpen;
+    private int winner = NO_WINNER;
 
     @Override
     public void onCreate(Bundle state) {
@@ -84,6 +94,12 @@ public final class MainActivity extends Activity {
             deadline = state.getLong("deadline");
             turnFinished = state.getBoolean("turnFinished");
             used = state.getIntegerArrayList("used");
+            judges = state.getString("judges", "1");
+            judgeCount = state.getInt("judgeCount", 1);
+            proVotes = state.getInt("proVotes");
+            contraVotes = state.getInt("contraVotes");
+            ballotOpen = state.getBoolean("ballotOpen");
+            winner = state.getInt("winner", NO_WINNER);
         }
         try {
             tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 85);
@@ -95,7 +111,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onSaveInstanceState(Bundle state) {
-        saveNames();
+        saveSetup();
         state.putString("first", first);
         state.putString("second", second);
         state.putInt("category", category);
@@ -106,6 +122,12 @@ public final class MainActivity extends Activity {
         state.putLong("deadline", deadline);
         state.putBoolean("turnFinished", turnFinished);
         state.putIntegerArrayList("used", new ArrayList<>(used));
+        state.putString("judges", judges);
+        state.putInt("judgeCount", judgeCount);
+        state.putInt("proVotes", proVotes);
+        state.putInt("contraVotes", contraVotes);
+        state.putBoolean("ballotOpen", ballotOpen);
+        state.putInt("winner", winner);
         super.onSaveInstanceState(state);
     }
 
@@ -122,8 +144,15 @@ public final class MainActivity extends Activity {
     public void onBackPressed() {
         if (card < 0) {
             super.onBackPressed();
-        } else if (turn == turnsPerPlayer * 2) {
+        } else if (winner != NO_WINNER) {
             returnToSetup();
+        } else if (turn == turnsPerPlayer * 2) {
+            new AlertDialog.Builder(this)
+                .setTitle("Megszakítjátok a szavazást?")
+                .setMessage("Az eddig leadott szavazatok elvesznek.")
+                .setNegativeButton("Folytatjuk", null)
+                .setPositiveButton("Megszakítás", (dialog, which) -> returnToSetup())
+                .show();
         } else {
             new AlertDialog.Builder(this)
                 .setTitle("Befejezitek ezt a vitát?")
@@ -133,10 +162,11 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void saveNames() {
+    private void saveSetup() {
         if (card < 0 && firstInput != null) {
             first = firstInput.getText().toString().trim();
             second = secondInput.getText().toString().trim();
+            judges = judgesInput.getText().toString().trim();
         }
     }
 
@@ -160,8 +190,12 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
         if (card < 0) {
             renderSetup();
+        } else if (winner != NO_WINNER) {
+            renderResult();
+        } else if (proVotes + contraVotes == judgeCount) {
+            renderTieBreak();
         } else {
-            renderEnd();
+            renderVoting();
         }
         scroll.requestApplyInsets();
     }
@@ -191,6 +225,11 @@ public final class MainActivity extends Activity {
         LinearLayout players = panel(page, 24);
         firstInput = playerInput(players, "Első vitázó", first, 0);
         secondInput = playerInput(players, "Második vitázó", second, 12);
+        add(players, text("Szavazó bírók száma", 16, TEXT), 16);
+        add(players, text("A két vitázó nem szavaz.", 14, MUTED), 4);
+        judgesInput = playerInput(players, "Bírók száma", judges, 4);
+        judgesInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        judgesInput.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(2) });
 
         add(page, text("Vita hossza", 16, TEXT), 20);
         Button shortOption = button("Rövid · 2 kör", turnsPerPlayer == 2, null);
@@ -245,7 +284,7 @@ public final class MainActivity extends Activity {
     }
 
     private void startDebate() {
-        saveNames();
+        saveSetup();
         if (first.isEmpty()) {
             showNameError(firstInput, "Add meg az első vitázó nevét.");
             return;
@@ -258,6 +297,15 @@ public final class MainActivity extends Activity {
             showNameError(secondInput, "Adj meg két különböző nevet.");
             return;
         }
+        try {
+            judgeCount = Integer.parseInt(judges);
+        } catch (NumberFormatException invalid) {
+            judgeCount = 0;
+        }
+        if (judgeCount < 1 || judgeCount > 99) {
+            showNameError(judgesInput, "Adj meg egy számot 1 és 99 között.");
+            return;
+        }
 
         InputMethodManager keyboard = getSystemService(InputMethodManager.class);
         keyboard.hideSoftInputFromWindow(firstInput.getWindowToken(), 0);
@@ -266,6 +314,10 @@ public final class MainActivity extends Activity {
         turn = 0;
         deadline = 0;
         turnFinished = false;
+        proVotes = 0;
+        contraVotes = 0;
+        ballotOpen = false;
+        winner = NO_WINNER;
         render();
     }
 
@@ -429,9 +481,75 @@ public final class MainActivity extends Activity {
         render();
     }
 
-    private void renderEnd() {
-        add(page, title("Vége a vitának", 37), 0);
-        add(page, text(pro() + " és " + contra() + " elmondta az érveit.", 17, MUTED), 8);
+    private void renderVoting() {
+        int nextJudge = proVotes + contraVotes + 1;
+        add(page, title("Titkos szavazás", 37), 0);
+        add(page, text("Bíró " + nextJudge + " / " + judgeCount, 17, ACCENT), 8);
+        if (ballotOpen) {
+            add(page, text("Ki érvelt meggyőzőbben?", 17, MUTED), 12);
+            addCandidateButtons(false);
+        } else {
+            String instruction = nextJudge == 1
+                ? "A vita véget ért. Add át a telefont az első bírónak."
+                : "Add át a telefont a következő bírónak.";
+            add(page, text(instruction, 17, MUTED), 12);
+            add(page, button("Szavazok", true, () -> {
+                ballotOpen = true;
+                render();
+            }), 24);
+        }
+    }
+
+    private void addCandidateButtons(boolean tieBreak) {
+        Button proChoice = button("PRO · " + pro(), false, null);
+        Button contraChoice = button("KONTRA · " + contra(), false, null);
+        proChoice.setOnClickListener(v -> chooseCandidate(v, PRO, tieBreak));
+        contraChoice.setOnClickListener(v -> chooseCandidate(v, CONTRA, tieBreak));
+        add(page, proChoice, 20);
+        add(page, contraChoice, 8);
+    }
+
+    private void chooseCandidate(View view, int candidate, boolean tieBreak) {
+        if (!view.isAttachedToWindow() || winner != NO_WINNER) {
+            return;
+        }
+        if (tieBreak) {
+            winner = candidate;
+        } else {
+            ballotOpen = false;
+            if (candidate == PRO) {
+                proVotes++;
+            } else {
+                contraVotes++;
+            }
+            if (proVotes + contraVotes == judgeCount && proVotes != contraVotes) {
+                winner = proVotes > contraVotes ? PRO : CONTRA;
+            }
+        }
+        render();
+    }
+
+    private void renderTieBreak() {
+        add(page, title("Döntetlen", 37), 0);
+        addVoteTotals();
+        add(page, text("Add át a telefont a Főbírónak. Ő választja ki a győztest.", 17, MUTED), 16);
+        addCandidateButtons(true);
+    }
+
+    private void addVoteTotals() {
+        LinearLayout tally = panel(page, 16);
+        add(tally, text("PRO · " + pro() + " · " + proVotes + " szavazat", 16, TEXT), 0);
+        add(tally, text("KONTRA · " + contra() + " · " + contraVotes + " szavazat", 16, TEXT), 8);
+    }
+
+    private void renderResult() {
+        add(page, title("A vita eredménye", 37), 0);
+        String winnerName = winner == PRO ? pro() : contra();
+        add(page, title(winnerName + " nyert · +1 pont", 25), 12);
+        addVoteTotals();
+        if (proVotes == contraVotes) {
+            add(page, text("A Főbíró döntése alapján.", 16, MUTED), 10);
+        }
         LinearLayout recap = panel(page, 24);
         add(recap, text(Deck.CARDS[card].category, 14, ACCENT), 0);
         add(recap, title(Deck.CARDS[card].statement, 25), 6);

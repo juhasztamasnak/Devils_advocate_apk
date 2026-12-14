@@ -1,4 +1,4 @@
-# Ördög ügyvédje – Sprint 1
+# Ördög ügyvédje - Sprint 2
 
 Helyi, magyar nyelvű Android-játék egy közös telefonra. A Főbíró megadja a két vitázó nevét, a vita hosszát és a témakategóriát. A játék kisorsol egy állítást, és kiosztja a PRO és KONTRA szerepeket.
 
@@ -6,7 +6,9 @@ A PRO kezd, aztán felváltva beszélnek. Rövid vitában fejenként kétszer, h
 
 Vita közben a telefont a játékosok közé lehet tenni. A PRO és a KONTRA a saját oldaláról olvassa ugyanazt az állítást. A középső sávban két nagy számláló mutatja ugyanazt az időt, az egyik 0°-ban, a másik 180°-ban áll. A **Szó átadása** gomb futó időnél mindkét oldalról lezárja a megszólalást, a következő időt külön kell elindítani. Az utolsó megszólalásnál a gomb felirata **Vita lezárása**.
 
-A 20 állításból 12 a Vegyes pakliban van, négy témakategóriában. Az Erős kategóriában további nyolc állítás szerepel. A vitát szavazás és pontozás nélkül lehet befejezni, azok a második sprinthez tartoznak.
+A 20 állításból 12 a Vegyes pakliban van, négy témakategóriában. Az Erős kategóriában további nyolc állítás szerepel.
+
+A Főbíró a vita előtt megadja a szavazó bírók számát. A vita után a bírók egyesével megkapják a telefont, és a PRO vagy a KONTRA játékosra szavaznak. Az összesítés az utolsó szavazat után jelenik meg. A legtöbb szavazatot kapó vitázó 1 pontot kap. Döntetlennél a Főbíró választja ki, hogy ki kapja a pontot.
 
 ## APK készítése Windowson
 
