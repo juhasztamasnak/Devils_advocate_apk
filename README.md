@@ -1,14 +1,29 @@
-# Ördög ügyvédje - Sprint 2
+# Ördög ügyvédje – Sprint 4
 
-Helyi, magyar nyelvű Android-játék egy közös telefonra. A Főbíró megadja a két vitázó nevét, a vita hosszát és a témakategóriát. A játék kisorsol egy állítást, és kiosztja a PRO és KONTRA szerepeket.
+Helyi, magyar nyelvű Android társasjáték egy közös telefonra.
 
-A PRO kezd, aztán felváltva beszélnek. Rövid vitában fejenként kétszer, hosszúban fejenként háromszor kerülnek sorra. A Főbíró minden megszólalás elején külön indítja a 30 másodpercet. Lejáratkor hangjelzés szól a telefon médiahangerején.
+- A játék elején 2–20 különböző játékosnevet kell megadni, soronként egyet, majd a vita hosszát és kategóriáját.
+- A sorsolás véletlenszerű, de előnyben részesíti a kevesebbszer szereplő és régebben nem vitázó játékosokat. A létszám felének felfelé kerekített számú kihagyott vita után elsőbbséget ad a legrégebben kimaradóknak. Nincs merev körforgás; egymást követő szereplés is lehet.
+- A PRO/KONTRA szerepek újrasorsolhatók a vita tényleges indítása előtt. Az ekkor elfogadott páros számít bele az előzményekbe. A többi játékos a zsűri; két résztvevőnél külső bíró szükséges.
+- A PRO kezd. Rövid vitában fejenként kétszer, hosszúban háromszor kerülnek sorra; minden megszólalás külön indítható és 30 másodperces. A két tükörszámláló együtt működik.
+- A 330 állítás 11 kategóriában érhető el. A Vegyes pakli nem tartalmazza az Erős kategóriát.
+- A zsűritagok egyesével szavaznak; a győztes 1 pontot kap, döntetlennél a Főbíró dönt. A ranglista a teljes játék alatt megmarad. Új vita: új szerepek és kártya. Új játék: pontok és előzmények nullázása.
 
-Vita közben a telefont a játékosok közé lehet tenni. A PRO és a KONTRA a saját oldaláról olvassa ugyanazt az állítást. A középső sávban két nagy számláló mutatja ugyanazt az időt, az egyik 0°-ban, a másik 180°-ban áll. A **Szó átadása** gomb futó időnél mindkét oldalról lezárja a megszólalást, a következő időt külön kell elindítani. Az utolsó megszólalásnál a gomb felirata **Vita lezárása**.
+## Narráció (Sprint 4.2)
 
-A 20 állításból 12 a Vegyes pakliban van, négy témakategóriában. Az Erős kategóriában további nyolc állítás szerepel.
+Az APK a kártyaszöveg SHA-256 lenyomata alapján keresi az MP3-at az android/assets/narration mappában. A felolvasás gomb a szerepkiosztásnál és a tükrözött vitaképernyőn is elérhető. Az automatikus felolvasás opcionális; az időmérő indítása leállítja a narrációt. Hangfájl hiányában az alkalmazás jelzi a hiányt, a játék tovább használható.
 
-A Főbíró a vita előtt megadja a szavazó bírók számát. A vita után a bírók egyesével megkapják a telefont, és a PRO vagy a KONTRA játékosra szavaznak. Az összesítés az utolsó szavazat után jelenik meg. A legtöbb szavazatot kapó vitázó 1 pontot kap. Döntetlennél a Főbíró választja ki, hogy ki kapja a pontot.
+Egyetlen új hangminta tesztelésére a Hangteszt.cmd használható. Windows alatt teljes generáláshoz indítsd a projekt gyökerében a **Hanggeneralas.cmd** fájlt. Ez rejtve kéri az API-kulcsot, lehetőséget ad három alapértelmezett hang összehasonlítására vagy saját (lehetőleg magyar anyanyelvű) ElevenLabs Voice ID megadására. A magyar nyelvet támogató Flash v2.5 modell használatával a kiválasztott hangból három minta készül. A teljes generálás csak az IGEN jóváhagyás után indul. Megszakításkor az 5. menüponttal folytatható. A kész 330 MP3 után a program az eredeti aláírókulccsal automatikusan új APK-t épít.
+
+Helyi PowerShell-parancsok a hangok előkészítéséhez (nem kell kulcsot GitHubra vagy az APK-ba tenni):
+
+```powershell
+.\tools\generate-narration.ps1 -Plan
+.\tools\generate-narration.ps1 -VoiceId 'VOICE_ID' -Sample
+.\tools\generate-narration.ps1 -VoiceId 'VOICE_ID'
+```
+
+A generátor az ELEVENLABS_API_KEY környezeti változót használja, vagy biztonságos helyi bevitelt kér. A -Sample három hangmintát tesz a dist/narrator-samples mappába. A teljes generálás csak a hiányzó fájlokat készíti el, azonos hang- és modellbeállítások esetén. A Sprint 4 mind a 330 állításának hanganyaga elkészült az M336tBVZHWWiWb4R54ui hanggal. Az APK az összes MP3-at tartalmazza; a futtatásához nem kell API-kulcs vagy internetkapcsolat. Új vagy módosított állítások hanggenerálása után újra kell buildelni az APK-t.
 
 ## APK készítése Windowson
 

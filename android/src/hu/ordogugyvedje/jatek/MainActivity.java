@@ -10,6 +10,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
+import android.media.MediaPlayer;
+import android.content.res.AssetFileDescriptor;
+import android.widget.Switch;
+import android.widget.Toast;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -49,9 +53,14 @@ public final class MainActivity extends Activity {
     private final Runnable tick = this::updateTimer;
     private ScrollView scroll;
     private LinearLayout page;
-    private EditText firstInput;
-    private EditText secondInput;
-    private EditText judgesInput;
+    private EditText rosterInput;
+    private String roster = "";
+    private Party party;
+    private int proIndex, contraIndex;
+    private boolean preview, autoNarrate;
+    private MediaPlayer narration;
+
+
     private TextView topTimer;
     private TextView bottomTimer;
     private Button topAction;
@@ -67,7 +76,7 @@ public final class MainActivity extends Activity {
     private int turn;
     private long deadline;
     private boolean turnFinished;
-    private String judges = "1";
+
     private int judgeCount = 1;
     private int proVotes;
     private int contraVotes;
@@ -94,7 +103,13 @@ public final class MainActivity extends Activity {
             deadline = state.getLong("deadline");
             turnFinished = state.getBoolean("turnFinished");
             used = state.getIntegerArrayList("used");
-            judges = state.getString("judges", "1");
+            roster = state.getString("roster", "");
+            party = (Party) state.getSerializable("party");
+            proIndex = state.getInt("proIndex");
+            contraIndex = state.getInt("contraIndex");
+            preview = state.getBoolean("preview");
+            autoNarrate = state.getBoolean("autoNarrate");
+            if (used == null) used = new ArrayList<>();
             judgeCount = state.getInt("judgeCount", 1);
             proVotes = state.getInt("proVotes");
             contraVotes = state.getInt("contraVotes");
@@ -122,7 +137,12 @@ public final class MainActivity extends Activity {
         state.putLong("deadline", deadline);
         state.putBoolean("turnFinished", turnFinished);
         state.putIntegerArrayList("used", new ArrayList<>(used));
-        state.putString("judges", judges);
+        state.putString("roster", roster);
+        state.putSerializable("party", party);
+        state.putInt("proIndex", proIndex);
+        state.putInt("contraIndex", contraIndex);
+        state.putBoolean("preview", preview);
+        state.putBoolean("autoNarrate", autoNarrate);
         state.putInt("judgeCount", judgeCount);
         state.putInt("proVotes", proVotes);
         state.putInt("contraVotes", contraVotes);
@@ -137,42 +157,38 @@ public final class MainActivity extends Activity {
         if (tone != null) {
             tone.release();
         }
+        stopNarration();
         super.onDestroy();
     }
 
     @Override
     public void onBackPressed() {
-        if (card < 0) {
-            super.onBackPressed();
-        } else if (winner != NO_WINNER) {
-            returnToSetup();
-        } else if (turn == turnsPerPlayer * 2) {
-            new AlertDialog.Builder(this)
-                .setTitle("Megszakítjátok a szavazást?")
-                .setMessage("Az eddig leadott szavazatok elvesznek.")
-                .setNegativeButton("Folytatjuk", null)
-                .setPositiveButton("Megszakítás", (dialog, which) -> returnToSetup())
-                .show();
-        } else {
-            new AlertDialog.Builder(this)
-                .setTitle("Befejezitek ezt a vitát?")
-                .setNegativeButton("Folytatjuk", null)
-                .setPositiveButton("Vita lezárása", (dialog, which) -> returnToSetup())
-                .show();
-        }
+        if (card < 0) super.onBackPressed();
+        else confirmNewGame();
+    }
+
+    @Override
+    protected void onStop() {
+        stopNarration();
+        super.onStop();
     }
 
     private void saveSetup() {
-        if (card < 0 && firstInput != null) {
-            first = firstInput.getText().toString().trim();
-            second = secondInput.getText().toString().trim();
-            judges = judgesInput.getText().toString().trim();
-        }
+        if (card < 0 && rosterInput != null) roster = rosterInput.getText().toString();
+    }
+
+    private void confirmNewGame() {
+        new AlertDialog.Builder(this)
+            .setTitle("Új játékot indítotok?")
+            .setMessage("A jelenlegi játék pontjai és sorsolási előzményei elvesznek.")
+            .setNegativeButton("Folytatjuk", null)
+            .setPositiveButton("Új játék", (dialog, which) -> returnToSetup())
+            .show();
     }
 
     private void render() {
         handler.removeCallbacks(tick);
-        if (card >= 0 && turn < turnsPerPlayer * 2) {
+        if (card >= 0 && !preview && turn < turnsPerPlayer * 2) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             renderTurn();
             return;
@@ -190,6 +206,8 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
         if (card < 0) {
             renderSetup();
+        } else if (preview) {
+            renderPreview();
         } else if (winner != NO_WINNER) {
             renderResult();
         } else if (proVotes + contraVotes == judgeCount) {
@@ -220,18 +238,24 @@ public final class MainActivity extends Activity {
 
     private void renderSetup() {
         add(page, title("Ördög ügyvédje", 38), 0);
-        add(page, text("Főbíró, válaszd ki a két vitázót.", 17, MUTED), 7);
-
+        add(page, text("Írjátok be a társaság tagjait!", 17, MUTED), 7);
         LinearLayout players = panel(page, 24);
-        firstInput = playerInput(players, "Első vitázó", first, 0);
-        secondInput = playerInput(players, "Második vitázó", second, 12);
-        add(players, text("Szavazó bírók száma", 16, TEXT), 16);
-        add(players, text("A két vitázó nem szavaz.", 14, MUTED), 4);
-        judgesInput = playerInput(players, "Bírók száma", judges, 4);
-        judgesInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        judgesInput.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(2) });
-
+        add(players, text("Játékosok (2–20 fő, soronként egy név)", 16, TEXT), 0);
+        rosterInput = new EditText(this);
+        rosterInput.setTextColor(TEXT);
+        rosterInput.setHintTextColor(MUTED);
+        rosterInput.setTextSize(17);
+        rosterInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
+            android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        rosterInput.setMinLines(4);
+        rosterInput.setMaxLines(8);
+        rosterInput.setGravity(Gravity.TOP);
+        rosterInput.setHint("Tomi\nTimi\nDani\nZsófi");
+        rosterInput.setText(roster);
+        add(players, rosterInput, 8);
+        add(players, text("A két vitázó kivételével mindenki szavaz. Két játékosnál külső bíró szükséges.", 14, MUTED), 8);
         add(page, text("Vita hossza", 16, TEXT), 20);
+
         Button shortOption = button("Rövid · 2 kör", turnsPerPlayer == 2, null);
         Button longOption = button("Hosszú · 3 kör", turnsPerPlayer == 3, null);
         shortOption.setSelected(turnsPerPlayer == 2);
@@ -258,21 +282,13 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Mégse", null)
             .show());
         add(page, pick, 8);
-        add(page, button("Kártya és szerepek sorsolása", true, this::startDebate), 24);
-    }
-
-    private EditText playerInput(LinearLayout parent, String hint, String value, int gap) {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setTextColor(TEXT);
-        input.setHintTextColor(MUTED);
-        input.setTextSize(17);
-        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        input.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(32) });
-        input.setHint(hint);
-        input.setText(value);
-        add(parent, input, gap);
-        return input;
+        Switch automatic = new Switch(this);
+        automatic.setText("Az új állítás automatikus felolvasása");
+        automatic.setTextColor(TEXT);
+        automatic.setChecked(autoNarrate);
+        automatic.setOnCheckedChangeListener((view, checked) -> autoNarrate = checked);
+        add(page, automatic, 20);
+        add(page, button("Játék indítása", true, this::startDebate), 24);
     }
 
     private void chooseLength(int length, Button shortOption, Button longOption) {
@@ -285,32 +301,36 @@ public final class MainActivity extends Activity {
 
     private void startDebate() {
         saveSetup();
-        if (first.isEmpty()) {
-            showNameError(firstInput, "Add meg az első vitázó nevét.");
+        ArrayList<String> names = new ArrayList<>();
+        for (String line : roster.split("\\r?\\n")) {
+            String name = line.trim();
+            if (name.isEmpty()) continue;
+            if (name.length() > 32) {
+                rosterInput.setError("Egy név legfeljebb 32 karakter lehet.");
+                return;
+            }
+            for (String existing : names) {
+                if (existing.equalsIgnoreCase(name)) {
+                    rosterInput.setError("Minden játékosnak különböző nevet adjatok.");
+                    return;
+                }
+            }
+            names.add(name);
+        }
+        if (names.size() < 2 || names.size() > 20) {
+            rosterInput.setError("2–20 játékos szükséges.");
             return;
         }
-        if (second.isEmpty()) {
-            showNameError(secondInput, "Add meg a második vitázó nevét.");
-            return;
-        }
-        if (first.equalsIgnoreCase(second)) {
-            showNameError(secondInput, "Adj meg két különböző nevet.");
-            return;
-        }
-        try {
-            judgeCount = Integer.parseInt(judges);
-        } catch (NumberFormatException invalid) {
-            judgeCount = 0;
-        }
-        if (judgeCount < 1 || judgeCount > 99) {
-            showNameError(judgesInput, "Adj meg egy számot 1 és 99 között.");
-            return;
-        }
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(rosterInput.getWindowToken(), 0);
+        party = new Party(names);
+        used.clear();
+        nextDebate();
+    }
 
-        InputMethodManager keyboard = getSystemService(InputMethodManager.class);
-        keyboard.hideSoftInputFromWindow(firstInput.getWindowToken(), 0);
+    private void nextDebate() {
+        stopNarration();
         card = Deck.draw(Deck.OPTIONS[category], used, random);
-        firstIsPro = random.nextBoolean();
+        preview = true;
         turn = 0;
         deadline = 0;
         turnFinished = false;
@@ -318,13 +338,76 @@ public final class MainActivity extends Activity {
         contraVotes = 0;
         ballotOpen = false;
         winner = NO_WINNER;
+        judgeCount = Math.max(1, party.names.size() - 2);
+        drawPlayers();
+        if (autoNarrate) playNarration();
+    }
+
+    private void drawPlayers() {
+        int[] pair = party.draw(random);
+        proIndex = pair[0]; contraIndex = pair[1];
+        first = party.names.get(proIndex); second = party.names.get(contraIndex);
+        firstIsPro = true;
         render();
     }
 
-    private void showNameError(EditText input, String message) {
-        input.requestFocus();
-        input.setError(message);
-        getSystemService(InputMethodManager.class).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
+    private ArrayList<String> jury() {
+        ArrayList<String> names = new ArrayList<>();
+        for (int i = 0; i < party.names.size(); i++) {
+            if (i != proIndex && i != contraIndex) names.add(party.names.get(i));
+        }
+        if (names.isEmpty()) names.add("Külső bíró");
+        return names;
+    }
+
+    private void renderPreview() {
+        add(page, title((party.rounds + 1) + ". vita", 37), 0);
+        LinearLayout roles = panel(page, 18);
+        add(roles, text("PRO", 15, Color.rgb(135, 192, 255)), 0);
+        add(roles, title(pro(), 28), 4);
+        add(roles, text("KONTRA", 15, Color.rgb(255, 145, 145)), 16);
+        add(roles, title(contra(), 28), 4);
+        add(roles, text("Zsűri: " + TextUtils.join(", ", jury()), 15, MUTED), 14);
+        LinearLayout statement = panel(page, 18);
+        add(statement, text(Deck.CARDS[card].category, 14, ACCENT), 0);
+        add(statement, title(Deck.CARDS[card].statement, 25), 6);
+        add(statement, button("Felolvasás", false, this::playNarration), 12);
+        add(page, button("Vita indítása", true, () -> {
+            if (!preview) return;
+            stopNarration();
+            party.accept(proIndex, contraIndex);
+            preview = false;
+            render();
+        }), 20);
+        add(page, button("Szerepek újrasorsolása", false, this::drawPlayers), 8);
+        add(page, button("Új játék", false, this::confirmNewGame), 8);
+    }
+
+    private void stopNarration() {
+        if (narration != null) {
+            narration.release();
+            narration = null;
+        }
+    }
+
+    private void playNarration() {
+        if (card < 0) return;
+        if (deadline != 0 && !turnFinished) {
+            Toast.makeText(this, "Felolvasás a megszólalások között lehetséges.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        stopNarration();
+        try (AssetFileDescriptor asset = getAssets().openFd(Narration.asset(Deck.CARDS[card].statement))) {
+            narration = new MediaPlayer();
+            narration.setDataSource(asset.getFileDescriptor(), asset.getStartOffset(), asset.getLength());
+            narration.setOnCompletionListener(player -> stopNarration());
+            narration.setOnErrorListener((player, what, extra) -> { stopNarration(); return true; });
+            narration.prepare();
+            narration.start();
+        } catch (Exception unavailable) {
+            stopNarration();
+            Toast.makeText(this, "Ehhez az állításhoz még nincs hanganyag.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private String pro() {
@@ -422,7 +505,12 @@ public final class MainActivity extends Activity {
         statementSpace.topMargin = dp(4);
         statementSpace.bottomMargin = dp(4);
         side.addView(cardText, statementSpace);
-        add(side, control, 0);
+        LinearLayout actions = new LinearLayout(this);
+        Button listen = button("🔊", false, this::playNarration);
+        listen.setContentDescription("Állítás felolvasása");
+        actions.addView(listen, new LinearLayout.LayoutParams(dp(54), -2));
+        placeInRow(actions, control, 8);
+        add(side, actions, 0);
         return side;
     }
 
@@ -433,6 +521,7 @@ public final class MainActivity extends Activity {
     }
 
     private void startTimer() {
+        stopNarration();
         deadline = SystemClock.elapsedRealtime() + TURN_MS;
         updateActions();
         updateTimer();
@@ -475,6 +564,7 @@ public final class MainActivity extends Activity {
     }
 
     private void advance() {
+        stopNarration();
         turn++;
         deadline = 0;
         turnFinished = false;
@@ -485,6 +575,7 @@ public final class MainActivity extends Activity {
         int nextJudge = proVotes + contraVotes + 1;
         add(page, title("Titkos szavazás", 37), 0);
         add(page, text("Bíró " + nextJudge + " / " + judgeCount, 17, ACCENT), 8);
+        add(page, text(jury().get(nextJudge - 1), 22, TEXT), 8);
         if (ballotOpen) {
             add(page, text("Ki érvelt meggyőzőbben?", 17, MUTED), 12);
             addCandidateButtons(false);
@@ -526,6 +617,7 @@ public final class MainActivity extends Activity {
                 winner = proVotes > contraVotes ? PRO : CONTRA;
             }
         }
+        if (winner != NO_WINNER) party.scores[winner == PRO ? proIndex : contraIndex]++;
         render();
     }
 
@@ -553,17 +645,29 @@ public final class MainActivity extends Activity {
         LinearLayout recap = panel(page, 24);
         add(recap, text(Deck.CARDS[card].category, 14, ACCENT), 0);
         add(recap, title(Deck.CARDS[card].statement, 25), 6);
-        add(page, button("Új vita", true, this::returnToSetup), 24);
+        add(page, title("Ranglista", 23), 20);
+        ArrayList<Integer> ranking = new ArrayList<>();
+        for (int i = 0; i < party.names.size(); i++) ranking.add(i);
+        ranking.sort((a, b) -> Integer.compare(party.scores[b], party.scores[a]));
+        LinearLayout scores = panel(page, 8);
+        for (int i : ranking) {
+            add(scores, text(party.names.get(i) + "   " + party.scores[i] + " pont", 17, TEXT), 6);
+        }
+        add(page, button("Új vita", true, this::nextDebate), 24);
+        add(page, button("Új játék", false, this::confirmNewGame), 8);
     }
 
     private void returnToSetup() {
+        stopNarration();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         card = -1;
+        party = null;
+        preview = false;
+        used.clear();
         deadline = 0;
         turnFinished = false;
         render();
     }
-
     private TextView text(String value, int size, int color) {
         TextView view = new TextView(this);
         view.setText(value);

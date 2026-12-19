@@ -1,7 +1,7 @@
-param(
+﻿param(
     [string]$Sdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }),
     [string]$Java = $(if ($env:JAVA_HOME) { $env:JAVA_HOME } else { 'C:\Program Files\Android\Android Studio\jbr' }),
-    [string]$Output = (Join-Path $PSScriptRoot 'dist\Ordog-Ugyvedje-Sprint-2.apk'),
+    [string]$Output = (Join-Path $PSScriptRoot 'dist\Ordog-Ugyvedje-Sprint-4-Narrator.apk'),
     [string]$KeyStore = (Join-Path $PSScriptRoot '.debug-signing.p12')
 )
 
@@ -32,12 +32,18 @@ try {
         $androidJar, '-d', "$build\classes") + @($sources.FullName))
     $classes = Get-ChildItem "$build\classes" -Recurse -Filter '*.class'
     Invoke-BuildTool "$tools\d8.bat" (@('--min-api', '26', '--lib', $androidJar, '--output', "$build\dex") + @($classes.FullName))
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::Open("$build\unsigned.apk", [IO.Compression.ZipArchiveMode]::Update)
     try {
         $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, "$build\dex\classes.dex", 'classes.dex')
     } finally {
         $archive.Dispose()
+    }
+    # Windows aapt2 uses backslashes in nested asset names. The Java ZIP tool
+    # stores proper forward-slash names and uses ZIP method 0 for openFd().
+    if (Test-Path -LiteralPath "$PSScriptRoot\android\assets") {
+        Invoke-BuildTool "$Java\bin\jar.exe" @('--update', '--file', "$build\unsigned.apk", '--no-compress', '-C', "$PSScriptRoot\android", 'assets')
     }
     Invoke-BuildTool "$tools\zipalign.exe" @('-f', '4', "$build\unsigned.apk", "$build\aligned.apk")
 
