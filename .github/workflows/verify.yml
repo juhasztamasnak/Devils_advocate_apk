@@ -19,3 +19,21 @@ jobs:
           javac -encoding UTF-8 -d build/check android/src/hu/ordogugyvedje/jatek/{Deck,Party,Narration}.java tests/*.java
           java -cp build/check hu.ordogugyvedje.jatek.DeckTest
           java -cp build/check hu.ordogugyvedje.jatek.PartyTest
+  apk-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - shell: pwsh
+        run: |
+          $tools = Join-Path $env:ANDROID_HOME 'build-tools/35.0.0/aapt2.exe'
+          if (!(Test-Path $tools) -or !(Test-Path "$env:ANDROID_HOME/platforms/android-35/android.jar")) {
+            & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-35" "build-tools;35.0.0"
+            if ($LASTEXITCODE) { throw 'SDK installation failed' }
+          }
+          ./build-android.ps1 -KeyStore "$env:RUNNER_TEMP/test.p12" -Output "$env:RUNNER_TEMP/test.apk"
+          if (!(Test-Path "$env:RUNNER_TEMP/test.apk")) { throw 'APK missing' }
