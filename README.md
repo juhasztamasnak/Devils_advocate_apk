@@ -1,5 +1,7 @@
 # Ördög ügyvédje – Sprint 4
 
+[Terv](ROADMAP.md) · [Változások](CHANGELOG.md) · [Felépítés](docs/architecture.md) · [Tesztek](docs/testing.md) · [Kiadás](docs/release.md)
+
 Helyi, magyar nyelvű Android társasjáték egy közös telefonra.
 
 - A játék elején 2–20 különböző játékosnevet kell megadni, soronként egyet, majd a vita hosszát és kategóriáját.
