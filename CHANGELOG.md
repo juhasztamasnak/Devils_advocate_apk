@@ -1,6 +1,12 @@
 # Devils_advocate_apk – változásnapló
 
-## Fejlesztés alatt
+## 0.5.0
+
+- D02 – Színpadi felület, tükrözött időmérővel.
+- D05 – 18 privát, szöveges küldetés és egyéni bónuszpontozás.
+- D06 – Két- és háromfős csapatok, közös felkészülés, váltott felszólalás.
+
+## Korábbi előkészítés
 
 - A README összeköti a döntéseket, a tesztleírást és a kiadási ellenőrzést.
 - Helyi csomagellenőrzés és automatikus tesztfolyamat. Nincs automatikus közzététel.

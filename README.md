@@ -1,8 +1,18 @@
-# Ördög ügyvédje – Sprint 4
+# Ördög ügyvédje – 0.5.0
 
 [Terv](ROADMAP.md) · [Változások](CHANGELOG.md) · [Felépítés](docs/architecture.md) · [Tesztek](docs/testing.md) · [Kiadás](docs/release.md)
 
 Helyi, magyar nyelvű Android társasjáték egy közös telefonra.
+
+## Színpadi játékmódok
+
+A kezdőlapon válasszatok 1:1, 2:2 vagy 3:3 felállást. A titkos küldetések bármelyik módban bekapcsolhatók.
+
+- Csapatvitában legalább 4 vagy 6 játékos kell. A kimaradók szavaznak, ha mindenki vitázik, külső bíró kell. A csapatoknak közösen 60 másodpercük van felkészülni, amit átugorhatnak.
+- A két oldal felváltva beszél, csapaton belül a kiírt sorrendben. Rövid vitában minden csapattag egyszer, hosszúban kétszer kap 30 másodpercet. A győztes csapat minden tagja 1 pontot kap.
+- Küldetéseknél a telefont egyenként adjátok át a megnevezett vitázónak. Mindenki csak a saját feladatát nézze meg, majd rejtse el. A szavazás után tippeljetek, majd fedjétek fel a feladatokat. A zsűri az észrevétlen teljesítésért egyéni bónuszpontot adhat a vesztes oldalon is.
+
+## Páros vita és alapbeállítások
 
 - A játék elején 2–20 különböző játékosnevet kell megadni, soronként egyet, majd a vita hosszát és kategóriáját.
 - A sorsolás véletlenszerű, de előnyben részesíti a kevesebbszer szereplő és régebben nem vitázó játékosokat. A létszám felének felfelé kerekített számú kihagyott vita után elsőbbséget ad a legrégebben kimaradóknak. Nincs merev körforgás; egymást követő szereplés is lehet.

@@ -16,9 +16,10 @@ jobs:
       - shell: bash
         run: |
           mkdir -p build/check
-          javac -encoding UTF-8 -d build/check android/src/hu/ordogugyvedje/jatek/{Deck,Party,Narration}.java tests/*.java
+          javac -encoding UTF-8 -d build/check android/src/hu/ordogugyvedje/jatek/{Deck,Party,Narration,Debate}.java tests/*.java
           java -cp build/check hu.ordogugyvedje.jatek.DeckTest
           java -cp build/check hu.ordogugyvedje.jatek.PartyTest
+          java -ea -cp build/check hu.ordogugyvedje.jatek.DebateTest
   apk-smoke:
     runs-on: windows-latest
     timeout-minutes: 20
