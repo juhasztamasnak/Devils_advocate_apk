@@ -1,5 +1,9 @@
 # Devils_advocate_apk – változásnapló
 
+## 0.6.0
+
+- D08 – Tartós kártyaelőzmény, kategóriánkénti törlés és szüneteltethető ismétlésvédelem.
+
 ## 0.5.0
 
 - D02 – Színpadi felület, tükrözött időmérővel.

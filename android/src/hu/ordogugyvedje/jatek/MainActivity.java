@@ -47,6 +47,7 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
     private ArrayList<Integer> used = new ArrayList<>();
+    private android.content.SharedPreferences history;
     private final Runnable tick = this::updateTimer;
     private ScrollView scroll;
     private LinearLayout page;
@@ -84,6 +85,8 @@ public final class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        history = getSharedPreferences("cards", MODE_PRIVATE);
+        used = Deck.decode(history.getString("seen", ""));
         getWindow().setStatusBarColor(BACKGROUND);
         getWindow().setNavigationBarColor(BACKGROUND);
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -100,12 +103,10 @@ public final class MainActivity extends Activity {
             turn = state.getInt("turn");
             deadline = state.getLong("deadline");
             turnFinished = state.getBoolean("turnFinished");
-            used = state.getIntegerArrayList("used");
             roster = state.getString("roster", "");
             party = (Party) state.getSerializable("party");
             preview = state.getBoolean("preview");
             autoNarrate = state.getBoolean("autoNarrate");
-            if (used == null) used = new ArrayList<>();
             judgeCount = state.getInt("judgeCount", 1);
             proVotes = state.getInt("proVotes");
             contraVotes = state.getInt("contraVotes");
@@ -132,7 +133,6 @@ public final class MainActivity extends Activity {
         state.putInt("turn", turn);
         state.putLong("deadline", deadline);
         state.putBoolean("turnFinished", turnFinished);
-        state.putIntegerArrayList("used", new ArrayList<>(used));
         state.putString("roster", roster);
         state.putSerializable("party", party);
         state.putBoolean("preview", preview);
@@ -184,7 +184,7 @@ public final class MainActivity extends Activity {
     private void confirmNewGame() {
         new AlertDialog.Builder(this)
             .setTitle("Új játékot indítotok?")
-            .setMessage("A jelenlegi játék pontjai és sorsolási előzményei elvesznek.")
+            .setMessage("A pontok és a szereposztások törlődnek. A kártyaelőzmények megmaradnak.")
             .setNegativeButton("Folytatjuk", null)
             .setPositiveButton("Új játék", (dialog, which) -> returnToSetup())
             .show();
@@ -335,6 +335,15 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Mégse", null)
             .show());
         add(page, pick, 8);
+        Switch protect = new Switch(this);
+        protect.setText("Ismétlésvédelem");
+        protect.setTextColor(TEXT);
+        protect.setChecked(history.getBoolean("protect", true));
+        protect.setOnCheckedChangeListener((v, checked) ->
+            history.edit().putBoolean("protect", checked).apply());
+        add(page, protect, 16);
+        add(page, text("Kikapcsolva bármelyik lap visszatérhet. A korábbi lista megmarad, új lapokat nem jegyzünk meg.", 14, MUTED), 6);
+        add(page, button("Kártyaelőzmények", false, this::showHistory), 8);
         Switch automatic = new Switch(this);
         automatic.setText("Az új állítás automatikus felolvasása");
         automatic.setTextColor(TEXT);
@@ -350,6 +359,28 @@ public final class MainActivity extends Activity {
         styleButton(longOption, length == 3);
         shortOption.setSelected(length == 2);
         longOption.setSelected(length == 3);
+    }
+
+    private void showHistory() {
+        String[] labels = new String[Deck.OPTIONS.length - 1];
+        for (int i = 0; i < labels.length; i++) {
+            String cat = Deck.OPTIONS[i + 1];
+            int count = 0;
+            for (int id : used) if (cat.equals(Deck.CARDS[id].category)) count++;
+            labels[i] = cat + "  ·  " + count + " / 30";
+        }
+        new AlertDialog.Builder(this).setTitle("Látott lapok · válassz a törléshez")
+            .setItems(labels, (dialog, i) -> {
+                String cat = Deck.OPTIONS[i + 1];
+                new AlertDialog.Builder(this).setTitle(cat)
+                    .setMessage("Törlöd ennek a kategóriának az előzményeit? A lapjai újra húzhatók lesznek.")
+                    .setNegativeButton("Mégse", (d, w) -> showHistory())
+                    .setPositiveButton("Törlés", (d, w) -> {
+                        Deck.clearCategory(used, cat);
+                        history.edit().putString("seen", Deck.encode(used)).apply();
+                        showHistory();
+                    }).show();
+            }).setNegativeButton("Bezárás", null).show();
     }
 
     private void startDebate() {
@@ -376,13 +407,14 @@ public final class MainActivity extends Activity {
         }
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(rosterInput.getWindowToken(), 0);
         party = new Party(names);
-        used.clear();
         nextDebate();
     }
 
     private void nextDebate() {
         stopNarration();
-        card = Deck.draw(Deck.OPTIONS[category], used, random);
+        boolean protect = history.getBoolean("protect", true);
+        card = Deck.draw(Deck.OPTIONS[category], used, random, protect);
+        if (protect) history.edit().putString("seen", Deck.encode(used)).apply();
         preview = true;
         turn = 0;
         deadline = 0;
@@ -817,7 +849,6 @@ public final class MainActivity extends Activity {
         debate = null;
         revealed = false;
         preview = false;
-        used.clear();
         deadline = 0;
         turnFinished = false;
         render();

@@ -35,5 +35,22 @@ public class DeckTest {
             check(next != last, "Immediate repetition after reset");
         }
         System.out.println("PASS: 330 unique cards, all categories and mixed draws.");
+        ArrayList<Integer> seen = new ArrayList<>();
+        Random rng = new Random(11);
+        for (int i=0; i<300; i++) {
+            seen = Deck.decode(Deck.encode(seen));
+            Deck.draw(Deck.MIXED, seen, rng, true);
+            check(seen.size() == i+1, "Persistent mixed pool");
+        }
+        int strong = Deck.draw(Deck.STRONG, seen, rng, true);
+        String saved = Deck.encode(seen);
+        Deck.draw(Deck.FOOD, seen, rng, false);
+        check(saved.equals(Deck.encode(seen)), "Paused protection");
+        Deck.clearCategory(seen, Deck.FOOD);
+        check(seen.size()==271 && seen.contains(strong), "Selective reset");
+        int fresh = Deck.draw(Deck.MIXED, seen, rng, true);
+        check(Deck.CARDS[fresh].category.equals(Deck.FOOD), "Shared pool");
+        check(Deck.decode("unknown\n"+Deck.encode(seen)).equals(seen), "Restore order");
+        System.out.println("PASS: saved history, mixed mode, selective reset and disabled protection.");
     }
 }

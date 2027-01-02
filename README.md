@@ -1,4 +1,6 @@
-# Ördög ügyvédje – 0.5.0
+# Ördög ügyvédje – 0.6.0
+
+Az ismétlésvédelem alapból aktív. A megjelent lapokat a telefon helyben tárolja, új játék vagy újraindítás után is. A Vegyes és a külön kategóriák közös listát használnak. A kiválasztott pakli kifogyáskor újraindul. A Kártyaelőzmények alatt egyenként törölhetők a kategóriák. Kikapcsolt védelemnél a lista változatlan.
 
 [Terv](ROADMAP.md) · [Változások](CHANGELOG.md) · [Felépítés](docs/architecture.md) · [Tesztek](docs/testing.md) · [Kiadás](docs/release.md)
 
@@ -19,7 +21,7 @@ A kezdőlapon válasszatok 1:1, 2:2 vagy 3:3 felállást. A titkos küldetések 
 - A PRO/KONTRA szerepek újrasorsolhatók a vita tényleges indítása előtt. Az ekkor elfogadott páros számít bele az előzményekbe. A többi játékos a zsűri; két résztvevőnél külső bíró szükséges.
 - A PRO kezd. Rövid vitában fejenként kétszer, hosszúban háromszor kerülnek sorra; minden megszólalás külön indítható és 30 másodperces. A két tükörszámláló együtt működik.
 - A 330 állítás 11 kategóriában érhető el. A Vegyes pakli nem tartalmazza az Erős kategóriát.
-- A zsűritagok egyesével szavaznak; a győztes 1 pontot kap, döntetlennél a Főbíró dönt. A ranglista a teljes játék alatt megmarad. Új vita: új szerepek és kártya. Új játék: pontok és előzmények nullázása.
+- A zsűritagok egyesével szavaznak. A győztes 1 pontot kap, döntetlennél a Főbíró dönt. A ranglista a teljes játék alatt megmarad. Új játék indításakor csak a pontok és a szereposztások nullázódnak.
 
 ## Narráció (Sprint 4.2)
 

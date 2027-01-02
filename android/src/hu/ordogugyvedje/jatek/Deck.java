@@ -396,7 +396,10 @@ final class Deck {
         ArrayList<Integer> available = new ArrayList<>(eligible);
         available.removeAll(used);
         if (available.isEmpty()) {
-            int last = used.get(used.size() - 1);
+            int last = -1;
+            for (int i = used.size()-1; i >= 0; i--) {
+                if (eligible.contains(used.get(i))) { last = used.get(i); break; }
+            }
             used.removeAll(eligible);
             available.addAll(eligible);
             if (available.size() > 1) {
@@ -406,6 +409,31 @@ final class Deck {
         int selected = available.get(random.nextInt(available.size()));
         used.add(selected);
         return selected;
+    }
+
+    static int draw(String category, ArrayList<Integer> used, Random random, boolean protect) {
+        return draw(category, protect ? used : new ArrayList<>(), random);
+    }
+
+    static void clearCategory(ArrayList<Integer> used, String category) {
+        used.removeIf(i -> CARDS[i].category.equals(category));
+    }
+
+    static String encode(ArrayList<Integer> used) {
+        StringBuilder out = new StringBuilder();
+        for (int i : used) out.append(CARDS[i].statement).append('\n');
+        return out.toString();
+    }
+
+    static ArrayList<Integer> decode(String stored) {
+        java.util.HashMap<String,Integer> index = new java.util.HashMap<>();
+        for (int i = 0; i < CARDS.length; i++) index.put(CARDS[i].statement, i);
+        ArrayList<Integer> used = new ArrayList<>();
+        for (String line : stored.split("\\n")) {
+            Integer id = index.get(line);
+            if (id != null && !used.contains(id)) used.add(id);
+        }
+        return used;
     }
 
     private Deck() {}
